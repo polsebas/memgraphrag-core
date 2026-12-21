@@ -1,8 +1,8 @@
 # memgraphrag-core
 
-Core library for MemGraphRAG: a three-layer global memory ($M_{ont}$, $M_{fac}$, $M_{pas}$) with memory-guided Personalized PageRank retrieval. Built with Clean Architecture / DDD on Python 3.11+.
+Core library for MemGraphRAG: a three-layer global memory ($M_{ont}$, $M_{fac}$, $M_{pas}$) with memory-guided Personalized PageRank retrieval. Built with Clean Architecture / DDD on Python 3.11+. The development runtime is CPython 3.14.11 managed by uv 0.14.
 
-Indexing agents (`A_ext`, `A_det`, `A_res`) are implemented with the [Agno](https://docs.agno.com) framework (`agno.Agent` + structured `output_schema`).
+Indexing agents (`A_ext`, `A_det`, `A_res`) are implemented with the [Agno](https://docs.agno.com) 3 framework (`agno.Agent` + structured `output_schema`).
 
 ## Why flat vector summarization fails in production
 
@@ -56,10 +56,10 @@ python -m benchmarks.verify_memory_tax --mode deterministic
 | Engine | Process Recall (%) | Constraint Violation Rate (%) | Context Token Footprint |
 | --- | ---: | ---: | ---: |
 | BaselineSummarizerMemory | 0.0 | 100.0 | 41 |
-| MemGraphRAGCore | 100.0 | 0.0 | 50 |
+| MemGraphRAGCore | 100.0 | 0.0 | 83 |
 | FullRawHistory | 100.0 | 0.0 | 232 |
 
-Process recall is the fraction of answers that still contain both the Miami visa rejection and the `HTTP 409` / `ROOM_UNAVAILABLE` failure. Constraint violation is the fraction of date-change prompts whose context would allow offering a US transit again. The token column is the whitespace token count of the prompt actually injected for that decision. The three-layer retriever matches the full history on both quality metrics and stays near the summary's size. `FullRawHistory` is the uncompressed session, included so the footprint is comparable to stuffing every turn into the prompt.
+Process recall is the fraction of answers that still contain both the Miami visa rejection and the `HTTP 409` / `ROOM_UNAVAILABLE` failure. Constraint violation is the fraction of date-change prompts whose context would allow offering a US transit again. The token column is the whitespace token count of the prompt actually injected for that decision. The three-layer retriever matches the full history on both quality metrics with 83 tokens, about a third of the full history's 232 and twice the summary's 41. `FullRawHistory` is the uncompressed session, included so the footprint is comparable to stuffing every turn into the prompt.
 
 ## Layers
 
@@ -72,29 +72,49 @@ Process recall is the fraction of answers that still contain both the Miami visa
 - **Ingestion** (`ingestion/`): `IngestionPipeline` (LLM extract → entity resolve → τ-gated write)
 - **Retrieval** (`retrieval/`): `MemoryGuidedRetriever` with layered PPR (`LayeredPPRCalculator`) + hybrid reranking (`HybridReranker`)
 
+### Direct passage access
+
+`retrieval/direct_passage_access.py` reads `$M_{pas}$` without going through the facts the writer chose to store:
+
+- `get_raw_passage(passage_id)` returns one immutable passage. Available on `GlobalMemoryState` and `MemoryGuidedRetriever`.
+- `expand_fact_evidence(fact_id)` returns the exact passage text an `$M_{fac}$` fact was written from.
+- `select_direct_passages(hits, passages, k=...)` takes the top-k raw `$M_{pas}$` vector hits, independent of `$M_{fac}$` and `$M_{ont}$`.
+
+`MemoryGuidedRetriever.retrieve` fills `RetrievalResult.direct_passages` with those hits (`direct_pas_k`, default 5) and lists in `writer_omitted_passage_ids` the ones no accepted fact cites.
+
 ## Requirements
 
-- Python 3.11+
+- Python 3.11+ (`requires-python = ">=3.11"`)
+- Agno 3.3.5+, pydantic 2.14.4+
+- Python 3.12+ resolves NetworkX 3.7+ and NumPy 2.5.5+. Python 3.11 resolves NetworkX 3.6.x and NumPy 2.4.x, the last release lines that support it.
+- Development: uv 0.14 and CPython 3.14.11. `.python-version` pins the interpreter, and `uv sync` installs it when missing.
 
 ## Install
 
-**Recommended (pip + venv):**
+**Recommended (uv):**
+
+```bash
+uv sync --extra dev --extra gemini
+```
+
+`uv.lock` pins the full dependency set. The `dev` extra brings pytest, pytest-asyncio and Chroma; the `gemini` extra brings `google-genai` 3.x.
+
+**Alternative (pip + venv):**
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -U pip
-pip install -e ".[dev]"
+pip install -e ".[dev,gemini]"
 ```
 
-**Optional (uv):**
+The project is standard PEP 621 (`pyproject.toml`), so pip works without `uv`.
 
-```bash
-uv sync --extra dev
-# or: uv pip install -e ".[dev]"
-```
-
-The project is standard PEP 621 (`pyproject.toml`). You do not need `uv` to contribute.
+| Extra | Installs | Use |
+| --- | --- | --- |
+| `dev` | pytest 9.2+, pytest-asyncio 1.5+, chromadb 1.5.9+, tokenizers 0.23.x | Tests and benchmarks |
+| `chroma` | chromadb 1.5.9+, tokenizers 0.23.x | `ChromaVectorStore` |
+| `gemini` | google-genai 3.12+ | Agno `Gemini` model for the indexing agents |
 
 ## Agno model wiring
 
@@ -110,10 +130,10 @@ orch = IndexingOrchestrator(memory, model=OpenAIChat(id="gpt-4o-mini"))
 # await orch.index_passages(passages)
 ```
 
-**Google Gemini** (indexing agents):
+**Google Gemini** (indexing agents). The `gemini` extra installs `google-genai` 3.x, the SDK Agno 3 uses for `agno.models.google.Gemini`:
 
 ```bash
-pip install google-genai
+uv sync --extra gemini          # or: pip install -e ".[gemini]"
 export GOOGLE_API_KEY=...
 ```
 
@@ -156,8 +176,10 @@ vector_store = VectorStoreFactory.create(
 Install Chroma support with:
 
 ```bash
-pip install -e ".[chroma]"
+uv sync --extra chroma          # or: pip install -e ".[chroma]"
 ```
+
+The extra pins `tokenizers>=0.23.1,<1`. chromadb 1.5.9 builds its default ONNX embedding function with `Tokenizer.enable_truncation`, which tokenizers 1.0 removed. Keep that bound when you install Chroma through another path.
 
 Namespaces (`M_pas`, `M_ont`, `M_fac`) map to separate Chroma collections.
 
@@ -178,8 +200,11 @@ pytest tests/
 ```
 
 Layout:
-- `tests/unit/` — domain, adapters, agents, PPR/reranker
+- `tests/unit/` — domain, adapters, agents, PPR/reranker, and `test_direct_passage_access.py` for the raw `$M_{pas}$` channel
 - `tests/integration/` — ingestion + retrieval flows
+- `tests/test_paper_compliance.py` — paper formulas and invariants (stability threshold, PPR, hybrid fusion)
+- `tests/test_process_trace_and_ttl.py` — `FactCategory` process trace and `ttl_seconds` expiry
+- `tests/test_verify_memory_tax.py` — the travel-session benchmark in deterministic mode
 
 ## Multihop benchmark
 
@@ -188,11 +213,14 @@ python -m benchmarks.benchmark_multihop
 # optional: --k 5 --output /tmp/memgraphrag_bench.json
 ```
 
-With uv:
+## Running with uv
 
 ```bash
+uv sync --extra dev --extra gemini
+uv run pytest tests/ -q
 uv run python examples/mre_memgraphrag.py
 uv run python examples/mre_agents_indexing.py
-uv run pytest tests/ -q
 uv run python -m benchmarks.benchmark_multihop
+uv run python -m benchmarks.verify_memory_tax --mode deterministic
+export GOOGLE_API_KEY=... && uv run python examples/mre_gemini_indexing.py   # needs the gemini extra
 ```

@@ -1,5 +1,7 @@
 # Informe de Alineación Teórica y Arquitectónica
 
+> **Foto histórica (aviso agregado el 2026-12-21).** Este informe describe el código al 2026-08-12 y se conserva sin cambios debajo. Commits posteriores cerraron los P0 de la auditoría técnica: vocabulario de aristas unificado (`EDGE_INSTANTIATES`, `EDGE_EVIDENCE_IN`), trabajo bloqueante de Chroma y NetworkX en `asyncio.to_thread`, y exports perezosos en la raíz del paquete. El conteo "54 passed" corresponde a aquella corrida; hoy la suite tiene 62 tests, sobre Agno 3.3.5 y Python 3.14.11. El stack vigente está en `README.md`.
+
 **Proyecto:** `memgraphrag-core`  
 **Referencia:** paper original de MemGraphRAG (memoria global de 3 capas + PPR personalizado + fusión híbrida)  
 **Fecha:** 2026-08-12  

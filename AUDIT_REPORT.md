@@ -1,5 +1,7 @@
 # MemGraphRAG Core — Technical Audit Report
 
+> **Historical snapshot (notice added 2026-12-21).** This report describes the code as of 2026-08-12 and is kept unchanged below. Later commits closed both P0 findings: the two graph writers share one edge vocabulary (`EDGE_INSTANTIATES`, `EDGE_EVIDENCE_IN`), and the Chroma and NetworkX adapters run blocking work through `asyncio.to_thread`. The package root now loads Agno lazily (1.4), and the ingestion schema is named `DocumentExtractionResult`, with `ExtractionResult` kept there as a temporary alias (1.3). The "35 passed" count belongs to that run; the suite has 62 tests today, on Agno 3.3.5 and Python 3.14.11. See `README.md` for the current stack.
+
 **Date:** 2026-08-12  
 **Scope:** `memgraphrag_core/`, `tests/`, `benchmarks/`, `examples/`  
 **Goal:** Pre-stable packaging review (architecture, typing/async, edge cases, naming)

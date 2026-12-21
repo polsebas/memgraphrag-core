@@ -3,11 +3,13 @@
 
 Requires:
   - ``GOOGLE_API_KEY`` in the environment
-  - ``pip install google-genai`` (Agno Gemini backend)
+  - the ``gemini`` extra: ``uv sync --extra gemini`` or
+    ``pip install -e ".[gemini]"`` (google-genai 3.x, the Agno 3 Gemini backend)
 
 Usage:
   export GOOGLE_API_KEY=...
   python examples/mre_gemini_indexing.py
+  # or: uv run python examples/mre_gemini_indexing.py
   # optional: MEMGRAPHRAG_GEMINI_MODEL=gemini-3-flash-preview
 """
 
