@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "memgraphrag-core"
-version = "0.1.0"
+version = "0.2.0"
 description = "MemGraphRAG core: three-layer global memory (M_ont, M_fac, M_pas) with memory-guided PPR retrieval"
 readme = "README.md"
 requires-python = ">=3.11"
