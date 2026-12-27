@@ -1,0 +1,13 @@
+---
+description: Estándares de código Python, Pydantic v2 y tests asíncronos en memgraphrag-core
+globs: ["**/*.py"]
+alwaysApply: false
+---
+
+# Estándares Python (`memgraphrag-core`)
+
+- Usar `from __future__ import annotations` y tipado estricto compatible con `mypy --strict`.
+- Mantener `domain/` libre de imports de `infrastructure/`, `agents/` o librerías de IO/red.
+- Usar modelos Pydantic v2 para esquemas de extracción, hechos, pasajes y decisiones de resolución.
+- En operaciones de cálculo numérico (`ppr_engine.py`), manejar explícitamente grafos vacíos, nodos aislados (`dangling nodes`) y división por cero sin generar `NaN` en `node_scores` o `hybrid_scores`.
+- Todo flujo asíncrono (`IngestionPipeline`, `IndexingOrchestrator`, `MemoryGuidedRetriever`) debe cubrirse con tests deterministas y 100 % offline usando `pytest-asyncio` y fakes/mocks del modelo LLM.

@@ -1,0 +1,17 @@
+---
+description: Contratos de las 3 capas (M_ont, M_fac, M_pas), PPR y ciclo de vida TTL en memgraphrag-core
+alwaysApply: true
+---
+
+# Contratos de Dominio (`memgraphrag-core`)
+
+- **Jerarquía de tres capas:**
+  - `M_ont` (`Schema`): `(head_type, relation, tail_type)` con frecuencia acumulada; estable cuando `frequency >= tau`.
+  - `M_fac` (`Fact`): triple vinculado a `passage_ids` con `FactCategory` (`DECLARATIVE`, `HARD_CONSTRAINT`, `REJECTED_OPTION`, `TOOL_FAILURE`), `confidence`, `created_at`, `ttl_seconds` e `is_invalidated`.
+  - `M_pas` (`Passage`): evidencia textual con `id`, `text`, `metadata` y `created_at`.
+- **Sincronización Grafo / Vectores / Estado:**
+  - La topología del grafo sigue `ont_{schema_key} -INSTANTIATES-> fact_{fact_key} -EVIDENCE_IN-> pas_{passage_id}`.
+  - Toda modificación que agregue, invalide o resuelva conflictos sobre hechos debe mantener consistentes `GlobalMemoryState`, `BaseGraphStore` y `BaseVectorStore` (evitando nodos o aristas huérfanas).
+- **Vigencia Temporal (`as_of`):**
+  - Toda consulta en `MemoryGuidedRetriever.retrieve(query, *, as_of=...)` debe evaluar `is_suppressed(as_of)` y asignar peso `W_EXPIRED = 0` a nodos expirados o invalidados.
+  - Exigir que cada hecho retornado conserve al menos un pasaje válido entre sus `passage_ids` tras el reranking híbrido (`S_final = alpha_hybrid * S_vec + (1 - alpha_hybrid) * S_ppr`).

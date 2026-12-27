@@ -1,0 +1,14 @@
+---
+description: Flujo de desarrollo, alcance modular y gates de calidad para memgraphrag-core
+alwaysApply: true
+---
+
+# Workflow de Desarrollo (`memgraphrag-core`)
+
+- **Respetar la arquitectura en capas:** Mantener estricta separación entre `domain/` (modelos puros y reglas de negocio), `retrieval/` (PPR y reranking), `ingestion/`, `indexing/`, `agents/` e `infrastructure/` (implementaciones de puertos).
+- **Compatibilidad de API pública:** No romper firmas exportadas en `memgraphrag_core/__init__.py` (`GlobalMemoryState`, `MemoryGuidedRetriever`, `Fact`, `Passage`, `Schema`, `FactCategory`, `RetrievalResult`) sin documentar el cambio de versión.
+- **Sin dependencias pesadas en el core:** No agregar `chromadb`, `torch`, `transformers` ni drivers de bases externas a `dependencies` en `pyproject.toml`; cualquier integración externa va en `optional-dependencies`.
+- **Verificación antes de cerrar:** Ejecutar y dejar en verde:
+  1. `uv run ruff check src tests` (o `pytest` según configuración activa del entorno)
+  2. `uv run mypy --strict src`
+  3. `uv run pytest`
